@@ -111,6 +111,7 @@ td button { margin-right:.3rem; }
       </form>
       <p>
         <button type="button" id="importar" class="secundario">Importar Excel</button>
+        <button type="button" id="exportar" class="secundario">Descargar copia</button>
         <input type="file" id="archivo" accept=".xlsx,.xls,.csv,.ods" hidden>
       </p>
       <p id="aviso-app" role="alert"></p>
@@ -390,8 +391,10 @@ function leerFecha(valor, XLSX) {
   return fecha.getMonth() === mes - 1 && fecha.getDate() === dia ? aTexto(fecha) : null;
 }
 
+const cargarXlsx = () => import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
+
 async function leerArchivo(archivo, fechaPorDefecto) {
-  const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
+  const XLSX = await cargarXlsx();
   const esCsv = archivo.name.toLowerCase().endsWith(".csv");
   const libro = esCsv
     ? XLSX.read(await archivo.text(), { type: "string", raw: true })
@@ -467,6 +470,34 @@ async function importar(archivo) {
   }
   aviso.textContent = `Se importaron ${nuevas.length} ventas.`;
 }
+
+async function descargarCopia() {
+  if (!ventas.length) {
+    $("aviso-app").textContent = "Aún no hay ventas para descargar.";
+    return;
+  }
+  const XLSX = await cargarXlsx();
+  const filas = ventas.map((v) => ({
+    Fecha: v.fecha,
+    Referencia: v.referencia,
+    Cliente: v.cliente,
+    "Precio compra": v.compra,
+    "Precio venta": v.venta,
+    Ganancia: v.venta - v.compra,
+  }));
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas), "Ventas");
+  XLSX.writeFile(libro, `suelaplata-${aTexto(new Date())}.xlsx`);
+  $("aviso-app").textContent = `Copia descargada con ${filas.length} ventas.`;
+}
+
+$("exportar").addEventListener("click", async () => {
+  try {
+    await descargarCopia();
+  } catch (error) {
+    $("aviso-app").textContent = mensajeDe(error);
+  }
+});
 
 $("importar").addEventListener("click", () => $("archivo").click());
 $("archivo").addEventListener("change", async ({ target }) => {
