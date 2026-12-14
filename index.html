@@ -131,7 +131,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
   getFirestore, collection, doc, addDoc, updateDoc, deleteDoc,
-  onSnapshot, query, orderBy, serverTimestamp, writeBatch,
+  onSnapshot, query, orderBy, serverTimestamp, writeBatch, getDoc, setDoc,
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 // Reemplaza estos valores con los de tu proyecto:
 // Consola de Firebase > Configuración del proyecto > Tus apps > Web
@@ -324,12 +324,32 @@ $("recuperar").addEventListener("click", async () => {
   }
 });
 
+const perfil = () => doc(db, "users", auth.currentUser.uid);
+
+function entrar(nuevoModo) {
+  modo = nuevoModo;
+  periodo = clavePeriodo(aTexto(new Date()));
+  mostrar("vista-app");
+  pintar();
+}
+
+async function cargarModo(uid) {
+  let guardado;
+  try {
+    guardado = (await getDoc(perfil())).data()?.modo;
+  } catch (error) {
+    $("aviso-app").textContent = mensajeDe(error);
+  }
+  if (auth.currentUser?.uid !== uid) return;
+  if (guardado) entrar(guardado);
+  else mostrar("vista-modo");
+}
+
 document.querySelectorAll("[data-modo]").forEach((boton) => {
   boton.addEventListener("click", () => {
-    modo = boton.dataset.modo;
-    periodo = clavePeriodo(aTexto(new Date()));
-    mostrar("vista-app");
-    pintar();
+    entrar(boton.dataset.modo);
+    setDoc(perfil(), { modo: boton.dataset.modo })
+      .catch((error) => { $("aviso-app").textContent = mensajeDe(error); });
   });
 });
 
@@ -527,8 +547,10 @@ onAuthStateChanged(auth, (usuario) => {
   $("historial").replaceChildren();
   $("aviso-acceso").textContent = "";
   $("aviso-app").textContent = "";
-  mostrar(usuario ? "vista-modo" : "vista-acceso");
+  periodo = "";
+  mostrar(usuario ? null : "vista-acceso");
   if (!usuario) return;
+  cargarModo(usuario.uid);
   dejarDeEscuchar = onSnapshot(
     query(coleccion(), orderBy("fecha", "desc")),
     (resultado) => {
